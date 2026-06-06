@@ -5,12 +5,14 @@ import {
   fetchSubreddits as fetchSubredditsThunk,
   createSubreddit as createSubredditThunk,
 } from "../../reducers/subredditSlice";
-import { Form } from "react-bootstrap";
+import { rephraseTextThunk, clearRephrased } from "../../reducers/aiSlice";
+import { Form, Spinner } from "react-bootstrap";
 import "./CreateThreadForm.css";
 
 export default function CreateThreadForm({ onClose }) {
   const dispatch = useDispatch();
   const { subreddits } = useSelector((state) => state.subreddits);
+  const { loading: aiLoading } = useSelector((state) => state.ai);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [subredditId, setSubredditId] = useState("");
@@ -25,6 +27,15 @@ export default function CreateThreadForm({ onClose }) {
     setNewSubredditName(value);
     if (value.trim()) {
       setSubredditId("");
+    }
+  };
+
+  const handleRephrase = async () => {
+    if (!content.trim()) return;
+    const result = await dispatch(rephraseTextThunk(content));
+    if (rephraseTextThunk.fulfilled.match(result)) {
+      setContent(result.payload);
+      dispatch(clearRephrased());
     }
   };
 
@@ -113,6 +124,22 @@ export default function CreateThreadForm({ onClose }) {
             onChange={(e) => setContent(e.target.value)}
             required
           />
+          <button
+            type="button"
+            className="form-btn form-btn-secondary mt-2"
+            onClick={handleRephrase}
+            disabled={aiLoading || !content.trim()}
+            style={{ fontSize: "0.8rem", padding: "6px 12px" }}
+          >
+            {aiLoading ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-1" />
+                Rephrasing...
+              </>
+            ) : (
+              "✨ Rephrase with AI"
+            )}
+          </button>
         </div>
 
         {/* Subreddit Selection */}

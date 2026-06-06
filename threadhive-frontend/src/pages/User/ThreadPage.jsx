@@ -10,6 +10,10 @@ import {
   addComment,
   clearComments,
 } from "../../reducers/commentSlice.js";
+import {
+  summarizeThreadThunk,
+  clearSummary,
+} from "../../reducers/aiSlice.js";
 
 import ThreadCard from "../../components/ThreadList/ThreadCard";
 import CommentForm from "../../components/Comment/CommentForm";
@@ -31,6 +35,12 @@ export default function Thread() {
   } = useSelector((state) => state.currentThread);
 
   const {
+    summary,
+    loading: aiLoading,
+    error: aiError,
+  } = useSelector((state) => state.ai);
+
+  const {
     comments: threadComments,
     loading: commentsLoading,
     error: commentsError,
@@ -45,8 +55,15 @@ export default function Thread() {
     return () => {
       dispatch(clearThread());
       dispatch(clearComments());
+      dispatch(clearSummary());
     };
   }, [dispatch, threadId]);
+
+  const handleSummarize = () => {
+    if (thread) {
+      dispatch(summarizeThreadThunk({ title: thread.title, content: thread.content }));
+    }
+  };
 
   const handlePostComment = () => {
     if (!commentText.trim()) return;
@@ -92,6 +109,37 @@ export default function Thread() {
       {/* Thread Card */}
       <div className="mb-4">
         <ThreadCard thread={thread} goBack={() => navigate(-1)} />
+      </div>
+
+      {/* AI Summarize */}
+      <div className="mb-4">
+        <Button
+          variant="outline-primary"
+          size="sm"
+          onClick={handleSummarize}
+          disabled={aiLoading}
+        >
+          {aiLoading ? (
+            <>
+              <Spinner animation="border" size="sm" className="me-2" />
+              Summarizing...
+            </>
+          ) : (
+            "✨ Summarize with AI"
+          )}
+        </Button>
+
+        {aiError && (
+          <Alert variant="danger" className="mt-2 mb-0" dismissible onClose={() => dispatch(clearSummary())}>
+            {aiError}
+          </Alert>
+        )}
+
+        {summary && (
+          <Alert variant="info" className="mt-2 mb-0" dismissible onClose={() => dispatch(clearSummary())}>
+            <strong>AI Summary:</strong> {summary}
+          </Alert>
+        )}
       </div>
 
       {/* Post Comment Input */}
