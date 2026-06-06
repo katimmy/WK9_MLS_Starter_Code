@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThreadHive — Create Thread Flow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 40px 24px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #6ee7f7, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+      margin-bottom: 48px;
+      font-size: 0.95rem;
+    }
+
+    /* ── Legend ── */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 48px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .legend-dot {
+      width: 12px; height: 12px;
+      border-radius: 3px;
+    }
+
+    /* ── Flow wrapper ── */
+    .flow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    /* ── Step card ── */
+    .step {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .step:hover { transform: translateX(4px); }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+    }
+
+    .step-num {
+      font-size: 0.7rem;
+      font-weight: 700;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      letter-spacing: 0.03em;
+    }
+
+    .step-title { font-weight: 600; font-size: 1rem; flex: 1; }
+    .step-layer { font-size: 0.72rem; opacity: 0.65; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+
+    .step-chevron {
+      font-size: 0.8rem;
+      opacity: 0.5;
+      transition: transform 0.2s;
+    }
+    .step.open .step-chevron { transform: rotate(90deg); }
+
+    .step-body {
+      display: none;
+      padding: 0 20px 20px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .step.open .step-body { display: block; }
+
+    /* ── Code block ── */
+    .code-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin: 16px 0 6px;
+    }
+
+    pre {
+      background: #1e2130;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .hl-key   { color: #93c5fd; }
+    .hl-str   { color: #86efac; }
+    .hl-num   { color: #fde68a; }
+    .hl-cmt   { color: #475569; font-style: italic; }
+    .hl-fn    { color: #c4b5fd; }
+    .hl-kw    { color: #f9a8d4; }
+    .hl-url   { color: #6ee7f7; }
+    .hl-met   { color: #fb923c; font-weight: 600; }
+
+    .note {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      line-height: 1.6;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      border-left: 3px solid;
+    }
+
+    /* ── Arrow between steps ── */
+    .arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 0;
+      gap: 0;
+      position: relative;
+    }
+    .arrow-line {
+      width: 2px;
+      height: 28px;
+    }
+    .arrow-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .arrow-tip {
+      font-size: 1rem;
+      line-height: 1;
+      margin-top: -2px;
+    }
+
+    /* ── Return flow ── */
+    .return-section {
+      margin-top: 56px;
+      width: 100%;
+      max-width: 820px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .return-section h2 {
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 32px;
+      color: #a78bfa;
+    }
+
+    /* ── Summary table ── */
+    .summary {
+      max-width: 820px;
+      margin: 56px auto 0;
+    }
+    .summary h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      background: #1e2130;
+      color: #64748b;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 0.72rem;
+    }
+    td {
+      padding: 10px 14px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      color: #cbd5e1;
+      vertical-align: top;
+    }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .mono { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.78rem; }
+
+    /* ── Colours per layer ── */
+    /* FRONTEND */
+    .c-fe   { --accent: #38bdf8; --bg: rgba(56,189,248,0.07); --border: rgba(56,189,248,0.25); --num-bg: rgba(56,189,248,0.2); }
+    /* REDUX */
+    .c-redux { --accent: #a78bfa; --bg: rgba(167,139,250,0.07); --border: rgba(167,139,250,0.25); --num-bg: rgba(167,139,250,0.2); }
+    /* NETWORK */
+    .c-net  { --accent: #fb923c; --bg: rgba(251,146,60,0.07); --border: rgba(251,146,60,0.25); --num-bg: rgba(251,146,60,0.2); }
+    /* MIDDLEWARE */
+    .c-mw   { --accent: #f472b6; --bg: rgba(244,114,182,0.07); --border: rgba(244,114,182,0.25); --num-bg: rgba(244,114,182,0.2); }
+    /* CONTROLLER */
+    .c-ctrl { --accent: #34d399; --bg: rgba(52,211,153,0.07); --border: rgba(52,211,153,0.25); --num-bg: rgba(52,211,153,0.2); }
+    /* SERVICE */
+    .c-svc  { --accent: #6ee7f7; --bg: rgba(110,231,247,0.07); --border: rgba(110,231,247,0.25); --num-bg: rgba(110,231,247,0.2); }
+    /* DATABASE */
+    .c-db   { --accent: #fbbf24; --bg: rgba(251,191,36,0.07); --border: rgba(251,191,36,0.25); --num-bg: rgba(251,191,36,0.2); }
+
+    .step {
+      background: var(--bg);
+      border-color: var(--border);
+    }
+    .step:hover { box-shadow: 0 0 0 1px var(--accent), 0 4px 24px rgba(0,0,0,0.3); }
+    .step-num { background: var(--num-bg); color: var(--accent); }
+    .step-layer { color: var(--accent); }
+    .step-chevron { color: var(--accent); }
+    .note { border-color: var(--accent); }
+
+    .arrow-line { background: rgba(255,255,255,0.12); }
+    .arrow-label { background: rgba(255,255,255,0.06); color: #94a3b8; }
+    .arrow-tip { color: rgba(255,255,255,0.3); }
+
+    /* response arrows in return section go up */
+    .arrow.up .arrow-tip { transform: rotate(180deg); display: block; }
+  </style>
+</head>
+<body>
+
+<h1>Create Thread — Full Request Flow</h1>
+<p class="subtitle">Click any step to expand the code and details</p>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#38bdf8"></div>Frontend UI</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#a78bfa"></div>Redux</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fb923c"></div>HTTP / Network</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div>Middleware</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#34d399"></div>Controller</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#6ee7f7"></div>Service</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Database</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     REQUEST PATH
+════════════════════════════════════════════════ -->
+<div class="flow">
+
+  <!-- 1 · Form -->
+  <div class="step c-fe" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">1</div>
+      <div>
+        <div class="step-title">User submits CreateThreadForm</div>
+        <div class="step-layer">Frontend · React Component</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-frontend/src/components/Forms/CreateThreadForm.jsx</div>
+      <pre><span class="hl-kw">const</span> handleSubmit = <span class="hl-kw">async</span> (e) =&gt; {
+  e.preventDefault();
+
+  <span class="hl-cmt">// If user typed a NEW subreddit name, create it first</span>
+  <span class="hl-kw">let</span> targetSubreddit = selectedSubreddit;
+  <span class="hl-kw">if</span> (isNewSubreddit &amp;&amp; newSubredditName) {
+    <span class="hl-kw">const</span> result = <span class="hl-kw">await</span> dispatch(<span class="hl-fn">createSubredditThunk</span>({ <span class="hl-key">name</span>: newSubredditName }));
+    targetSubreddit = result.payload._id;
+  }
+
+  <span class="hl-cmt">// Dispatch Redux thunk with form data</span>
+  dispatch(<span class="hl-fn">createThreadThunk</span>({
+    <span class="hl-key">title</span>:     <span class="hl-str">"How do I center a div?"</span>,   <span class="hl-cmt">// from state</span>
+    <span class="hl-key">content</span>:  <span class="hl-str">"I've tried everything..."</span>, <span class="hl-cmt">// from state</span>
+    <span class="hl-key">subreddit</span>: targetSubreddit,            <span class="hl-cmt">// ObjectId string</span>
+  }));
+};</pre>
+      <div class="note">The form holds <code>title</code>, <code>content</code>, and the selected <code>subreddit</code> ObjectId in local React state. If the user chooses "new subreddit", a subreddit is created first, then the thread.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">dispatch(createThreadThunk)</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 2 · Redux Thunk -->
+  <div class="step c-redux" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">2</div>
+      <div>
+        <div class="step-title">createThreadThunk fires</div>
+        <div class="step-layer">Redux · threadListSlice.js</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-frontend/src/reducers/threadListSlice.js</div>
+      <pre><span class="hl-kw">export const</span> <span class="hl-fn">createThreadThunk</span> = <span class="hl-fn">createAsyncThunk</span>(
+  <span class="hl-str">'threads/createThread'</span>,
+  <span class="hl-kw">async</span> (threadData) =&gt; {
+    <span class="hl-kw">const</span> response = <span class="hl-kw">await</span> <span class="hl-fn">createThread</span>(threadData); <span class="hl-cmt">// calls threadService</span>
+    <span class="hl-kw">return</span> response;
+  }
+);</pre>
+      <div class="code-label">Extra reducers</div>
+      <pre><span class="hl-fn">builder</span>
+  .<span class="hl-met">addCase</span>(createThreadThunk.<span class="hl-met">pending</span>,   () =&gt; { state.loading = <span class="hl-kw">true</span>; })
+  .<span class="hl-met">addCase</span>(createThreadThunk.<span class="hl-met">fulfilled</span>, (state, action) =&gt; {
+    state.loading = <span class="hl-kw">false</span>;
+    state.threads.<span class="hl-fn">unshift</span>(action.payload); <span class="hl-cmt">// add new thread to top of list</span>
+  })
+  .<span class="hl-met">addCase</span>(createThreadThunk.<span class="hl-met">rejected</span>,  () =&gt; { state.loading = <span class="hl-kw">false</span>; });</pre>
+      <div class="note">Redux Toolkit's <code>createAsyncThunk</code> automatically dispatches <code>pending → fulfilled/rejected</code> lifecycle actions, so the UI can show a loading state.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">calls threadService.createThread()</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 3 · Frontend Service -->
+  <div class="step c-fe" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">3</div>
+      <div>
+        <div class="step-title">Frontend threadService sends HTTP request</div>
+        <div class="step-layer">Frontend · Service Layer</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-frontend/src/services/threadService.js</div>
+      <pre><span class="hl-kw">export const</span> <span class="hl-fn">createThread</span> = <span class="hl-kw">async</span> (data) =&gt; {
+  <span class="hl-kw">const</span> token = localStorage.<span class="hl-fn">getItem</span>(<span class="hl-str">'token'</span>);
+
+  <span class="hl-kw">const</span> response = <span class="hl-kw">await</span> axiosInstance.<span class="hl-met">post</span>(
+    THREAD_API.<span class="hl-key">CREATE</span>,   <span class="hl-cmt">// "/threads"</span>
+    data,
+    { <span class="hl-key">headers</span>: { <span class="hl-key">Authorization</span>: <span class="hl-str">`Bearer <span style="color:#e2e8f0">${token}</span>`</span> } }
+  );
+
+  <span class="hl-kw">return</span> response.data;
+};</pre>
+      <div class="code-label">axiosInstance base URL (axiosInstance.js)</div>
+      <pre>axios.<span class="hl-fn">create</span>({ <span class="hl-key">baseURL</span>: <span class="hl-url">'http://localhost:5000/api'</span> })</pre>
+      <div class="note">The JWT token is pulled from <code>localStorage</code> and sent as a Bearer token in the <code>Authorization</code> header with every authenticated request.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">POST http://localhost:5000/api/threads</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 4 · Network -->
+  <div class="step c-net" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">4</div>
+      <div>
+        <div class="step-title">HTTP Request travels over the network</div>
+        <div class="step-layer">Network</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">Outgoing HTTP Request</div>
+      <pre><span class="hl-met">POST</span> <span class="hl-url">http://localhost:5000/api/threads</span>
+<span class="hl-key">Content-Type</span>:  application/json
+<span class="hl-key">Authorization</span>: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+{
+  <span class="hl-key">"title"</span>:     <span class="hl-str">"How do I center a div?"</span>,
+  <span class="hl-key">"content"</span>:  <span class="hl-str">"I've tried everything..."</span>,
+  <span class="hl-key">"subreddit"</span>: <span class="hl-str">"684a1f2b3c4d5e6f7a8b9c0d"</span>
+}</pre>
+      <div class="note">The request hits Express which runs global middleware (Helmet, CORS, JSON parser, rate-limiter) before reaching the route handler.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">Express routes to /api/threads</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 5 · Auth Middleware -->
+  <div class="step c-mw" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">5</div>
+      <div>
+        <div class="step-title">authHandler middleware verifies JWT</div>
+        <div class="step-layer">Backend · Middleware</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-backend/src/middleware/authHandler.js</div>
+      <pre><span class="hl-kw">const</span> <span class="hl-fn">authHandler</span> = <span class="hl-kw">async</span> (req, res, next) =&gt; {
+  <span class="hl-kw">const</span> authHeader = req.headers[<span class="hl-str">'authorization'</span>];
+  <span class="hl-kw">if</span> (!authHeader) <span class="hl-kw">throw</span> <span class="hl-fn">createAppError</span>(<span class="hl-str">'No token provided'</span>, <span class="hl-num">401</span>);
+
+  <span class="hl-kw">const</span> token = authHeader.<span class="hl-fn">split</span>(<span class="hl-str">' '</span>)[<span class="hl-num">1</span>];  <span class="hl-cmt">// strip "Bearer "</span>
+  <span class="hl-kw">const</span> decoded = jwt.<span class="hl-fn">verify</span>(token, process.env.<span class="hl-key">JWT_SECRET</span>);
+
+  <span class="hl-kw">const</span> user = <span class="hl-kw">await</span> User.<span class="hl-fn">findById</span>(decoded.userId).<span class="hl-fn">select</span>(<span class="hl-str">'-password'</span>);
+  <span class="hl-kw">if</span> (!user) <span class="hl-kw">throw</span> <span class="hl-fn">createAppError</span>(<span class="hl-str">'User not found'</span>, <span class="hl-num">404</span>);
+
+  req.user = { <span class="hl-key">userId</span>: user._id };  <span class="hl-cmt">// ← attached to request</span>
+  <span class="hl-fn">next</span>();
+};</pre>
+      <div class="note">If the token is missing, expired, or tampered with, <code>createAppError</code> throws and Express 5 forwards it to the global error handler — the controller never runs.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">next() → controller</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 6 · Controller -->
+  <div class="step c-ctrl" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">6</div>
+      <div>
+        <div class="step-title">threadController validates and delegates</div>
+        <div class="step-layer">Backend · Controller</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-backend/src/controllers/threadController.js</div>
+      <pre><span class="hl-kw">const</span> <span class="hl-fn">createThread</span> = <span class="hl-kw">async</span> (req, res) =&gt; {
+  <span class="hl-kw">const</span> { title, content, subreddit } = req.body;
+  <span class="hl-kw">const</span> author = req.user.userId;  <span class="hl-cmt">// set by authHandler</span>
+
+  <span class="hl-cmt">// Guard: all three fields required</span>
+  <span class="hl-kw">if</span> (!title || !content || !subreddit)
+    <span class="hl-kw">throw</span> <span class="hl-fn">createAppError</span>(<span class="hl-str">'Title, content, and subreddit are required'</span>, <span class="hl-num">400</span>);
+
+  <span class="hl-kw">const</span> thread = <span class="hl-kw">await</span> <span class="hl-fn">createNewThread</span>(title, content, author, subreddit);
+
+  res.<span class="hl-fn">status</span>(<span class="hl-num">201</span>).<span class="hl-fn">json</span>({
+    <span class="hl-key">success</span>: <span class="hl-kw">true</span>,
+    <span class="hl-key">message</span>: <span class="hl-str">'Thread created successfully'</span>,
+    <span class="hl-key">data</span>:    { <span class="hl-key">thread</span> },
+  });
+};</pre>
+      <div class="note">Controllers stay thin — no <code>try/catch</code> needed because Express 5 automatically forwards thrown errors from async functions to the error handler.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">calls createNewThread()</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 7 · Backend Service -->
+  <div class="step c-svc" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">7</div>
+      <div>
+        <div class="step-title">threadService saves to MongoDB</div>
+        <div class="step-layer">Backend · Service Layer</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-backend/src/services/threadService.js</div>
+      <pre><span class="hl-kw">const</span> <span class="hl-fn">createNewThread</span> = <span class="hl-kw">async</span> (title, content, author, subreddit) =&gt; {
+  <span class="hl-kw">const</span> thread = <span class="hl-kw">await</span> Thread.<span class="hl-fn">create</span>({ title, content, author, subreddit });
+
+  <span class="hl-cmt">// Re-fetch with populated references so the response has real objects</span>
+  <span class="hl-kw">const</span> populated = <span class="hl-kw">await</span> Thread
+    .<span class="hl-fn">findById</span>(thread._id)
+    .<span class="hl-fn">populate</span>(<span class="hl-str">'author'</span>,    <span class="hl-str">'username email'</span>)
+    .<span class="hl-fn">populate</span>(<span class="hl-str">'subreddit'</span>, <span class="hl-str">'name'</span>);
+
+  <span class="hl-kw">if</span> (!populated) <span class="hl-kw">throw</span> <span class="hl-fn">createAppError</span>(<span class="hl-str">'Thread not found after creation'</span>, <span class="hl-num">500</span>);
+
+  <span class="hl-kw">return</span> populated;
+};</pre>
+      <div class="note">The service always <em>re-fetches</em> after creation with <code>.populate()</code> so the response includes full user and subreddit objects instead of bare ObjectIds.</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">Thread.create() + findById().populate()</div><div class="arrow-tip">▼</div></div>
+
+  <!-- 8 · DB -->
+  <div class="step c-db" onclick="toggle(this)">
+    <div class="step-header">
+      <div class="step-num">8</div>
+      <div>
+        <div class="step-title">MongoDB stores the document</div>
+        <div class="step-layer">Database · MongoDB / Mongoose</div>
+      </div>
+      <div class="step-chevron">▶</div>
+    </div>
+    <div class="step-body">
+      <div class="code-label">File: threadhive-backend/src/models/Thread.js — Schema</div>
+      <pre><span class="hl-kw">const</span> threadSchema = <span class="hl-kw">new</span> Schema({
+  <span class="hl-key">title</span>:       { <span class="hl-key">type</span>: String,  <span class="hl-key">required</span>: <span class="hl-kw">true</span> },
+  <span class="hl-key">content</span>:     { <span class="hl-key">type</span>: String,  <span class="hl-key">required</span>: <span class="hl-kw">true</span> },
+  <span class="hl-key">author</span>:      { <span class="hl-key">type</span>: ObjectId, <span class="hl-key">ref</span>: <span class="hl-str">'User'</span>,      <span class="hl-key">required</span>: <span class="hl-kw">true</span> },
+  <span class="hl-key">subreddit</span>:   { <span class="hl-key">type</span>: ObjectId, <span class="hl-key">ref</span>: <span class="hl-str">'Subreddit'</span>, <span class="hl-key">required</span>: <span class="hl-kw">true</span> },
+  <span class="hl-key">upvotes</span>:     { <span class="hl-key">type</span>: Number, <span class="hl-key">default</span>: <span class="hl-num">0</span> },
+  <span class="hl-key">downvotes</span>:   { <span class="hl-key">type</span>: Number, <span class="hl-key">default</span>: <span class="hl-num">0</span> },
+  <span class="hl-key">voteCount</span>:   { <span class="hl-key">type</span>: Number, <span class="hl-key">default</span>: <span class="hl-num">0</span> },
+  <span class="hl-key">upvotedBy</span>:   [{ <span class="hl-key">type</span>: ObjectId, <span class="hl-key">ref</span>: <span class="hl-str">'User'</span> }],
+  <span class="hl-key">downvotedBy</span>: [{ <span class="hl-key">type</span>: ObjectId, <span class="hl-key">ref</span>: <span class="hl-str">'User'</span> }],
+}, { <span class="hl-key">timestamps</span>: <span class="hl-kw">true</span> });</pre>
+      <div class="code-label">Document written to DB</div>
+      <pre>{
+  <span class="hl-key">"_id"</span>:       <span class="hl-str">"684b2c3d4e5f6a7b8c9d0e1f"</span>,
+  <span class="hl-key">"title"</span>:     <span class="hl-str">"How do I center a div?"</span>,
+  <span class="hl-key">"content"</span>:   <span class="hl-str">"I've tried everything..."</span>,
+  <span class="hl-key">"author"</span>:    <span class="hl-str">"507f1f77bcf86cd799439011"</span>,
+  <span class="hl-key">"subreddit"</span>: <span class="hl-str">"684a1f2b3c4d5e6f7a8b9c0d"</span>,
+  <span class="hl-key">"upvotes"</span>:   <span class="hl-num">0</span>, <span class="hl-key">"downvotes"</span>: <span class="hl-num">0</span>, <span class="hl-key">"voteCount"</span>: <span class="hl-num">0</span>,
+  <span class="hl-key">"upvotedBy"</span>: [], <span class="hl-key">"downvotedBy"</span>: [],
+  <span class="hl-key">"createdAt"</span>: <span class="hl-str">"2026-06-06T12:00:00.000Z"</span>,
+  <span class="hl-key">"updatedAt"</span>: <span class="hl-str">"2026-06-06T12:00:00.000Z"</span>
+}</pre>
+      <div class="note"><code>timestamps: true</code> on the schema auto-generates <code>createdAt</code> and <code>updatedAt</code>. Votes default to 0; vote arrays start empty.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     RESPONSE PATH
+════════════════════════════════════════════════ -->
+<div class="return-section">
+  <h2>↑ &nbsp;Response flows back up</h2>
+
+  <div class="flow">
+
+    <!-- R1 · DB returns populated doc -->
+    <div class="step c-db" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-num">R1</div>
+        <div>
+          <div class="step-title">MongoDB returns populated document</div>
+          <div class="step-layer">Database → Service</div>
+        </div>
+        <div class="step-chevron">▶</div>
+      </div>
+      <div class="step-body">
+        <div class="code-label">Populated thread object (refs resolved)</div>
+        <pre>{
+  <span class="hl-key">"_id"</span>:     <span class="hl-str">"684b2c3d4e5f6a7b8c9d0e1f"</span>,
+  <span class="hl-key">"title"</span>:   <span class="hl-str">"How do I center a div?"</span>,
+  <span class="hl-key">"content"</span>: <span class="hl-str">"I've tried everything..."</span>,
+  <span class="hl-key">"author"</span>: {
+    <span class="hl-key">"_id"</span>:      <span class="hl-str">"507f1f77bcf86cd799439011"</span>,
+    <span class="hl-key">"username"</span>: <span class="hl-str">"katimmy"</span>,
+    <span class="hl-key">"email"</span>:    <span class="hl-str">"katimmy@gmail.com"</span>
+  },
+  <span class="hl-key">"subreddit"</span>: {
+    <span class="hl-key">"_id"</span>:  <span class="hl-str">"684a1f2b3c4d5e6f7a8b9c0d"</span>,
+    <span class="hl-key">"name"</span>: <span class="hl-str">"webdev"</span>
+  },
+  <span class="hl-key">"upvotes"</span>:   <span class="hl-num">0</span>,
+  <span class="hl-key">"voteCount"</span>: <span class="hl-num">0</span>,
+  <span class="hl-key">"createdAt"</span>: <span class="hl-str">"2026-06-06T12:00:00.000Z"</span>
+}</pre>
+        <div class="note"><code>.populate('author', 'username email')</code> replaces the ObjectId with the actual User document fields. Same for subreddit.</div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">return populated to controller</div><div class="arrow-tip">▼</div></div>
+
+    <!-- R2 · Controller builds 201 response -->
+    <div class="step c-ctrl" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-num">R2</div>
+        <div>
+          <div class="step-title">Controller sends HTTP 201 response</div>
+          <div class="step-layer">Backend · Controller → Network</div>
+        </div>
+        <div class="step-chevron">▶</div>
+      </div>
+      <div class="step-body">
+        <div class="code-label">HTTP Response</div>
+        <pre><span class="hl-met">HTTP/1.1 201 Created</span>
+<span class="hl-key">Content-Type</span>: application/json
+
+{
+  <span class="hl-key">"success"</span>: <span class="hl-kw">true</span>,
+  <span class="hl-key">"message"</span>: <span class="hl-str">"Thread created successfully"</span>,
+  <span class="hl-key">"data"</span>: {
+    <span class="hl-key">"thread"</span>: { <span class="hl-cmt">/* populated thread object from R1 */</span> }
+  }
+}</pre>
+        <div class="note">All success responses follow the same envelope: <code>{ success, message?, data: { ... } }</code>. All error responses: <code>{ success: false, message }</code>.</div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">axios resolves promise</div><div class="arrow-tip">▼</div></div>
+
+    <!-- R3 · Frontend service returns data -->
+    <div class="step c-fe" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-num">R3</div>
+        <div>
+          <div class="step-title">Frontend service returns response.data</div>
+          <div class="step-layer">Frontend · Service Layer</div>
+        </div>
+        <div class="step-chevron">▶</div>
+      </div>
+      <div class="step-body">
+        <div class="code-label">threadService.createThread() resolves with:</div>
+        <pre>{
+  <span class="hl-key">success</span>: <span class="hl-kw">true</span>,
+  <span class="hl-key">message</span>: <span class="hl-str">"Thread created successfully"</span>,
+  <span class="hl-key">data</span>: { <span class="hl-key">thread</span>: { <span class="hl-cmt">/* … */</span> } }
+}
+
+<span class="hl-cmt">// returned to the thunk as `response.data`</span></pre>
+        <div class="note">Axios automatically parses the JSON body and exposes it as <code>response.data</code>. The service returns that directly to the thunk.</div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">thunk fulfilled → Redux store updated</div><div class="arrow-tip">▼</div></div>
+
+    <!-- R4 · Redux updates store -->
+    <div class="step c-redux" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-num">R4</div>
+        <div>
+          <div class="step-title">Redux store updated — new thread prepended</div>
+          <div class="step-layer">Redux · threadListSlice.js</div>
+        </div>
+        <div class="step-chevron">▶</div>
+      </div>
+      <div class="step-body">
+        <div class="code-label">fulfilled reducer runs:</div>
+        <pre><span class="hl-fn">addCase</span>(createThreadThunk.<span class="hl-met">fulfilled</span>, (state, action) =&gt; {
+  state.loading = <span class="hl-kw">false</span>;
+  state.threads.<span class="hl-fn">unshift</span>(action.payload.data.thread);
+  <span class="hl-cmt">// new thread is now first in the list</span>
+});</pre>
+        <div class="code-label">Redux state after update</div>
+        <pre>{
+  <span class="hl-key">threads</span>: [
+    { <span class="hl-cmt">/* newly created thread ← index 0 */</span> },
+    { <span class="hl-cmt">/* older thread */</span> },
+    <span class="hl-cmt">/* … */</span>
+  ],
+  <span class="hl-key">loading</span>: <span class="hl-kw">false</span>,
+  <span class="hl-key">error</span>:   <span class="hl-kw">null</span>
+}</pre>
+        <div class="note">Because Redux state is updated immutably via Immer (built into Redux Toolkit), all components subscribed to <code>state.threads</code> re-render automatically.</div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">React re-renders subscribed components</div><div class="arrow-tip">▼</div></div>
+
+    <!-- R5 · UI updates -->
+    <div class="step c-fe" onclick="toggle(this)">
+      <div class="step-header">
+        <div class="step-num">R5</div>
+        <div>
+          <div class="step-title">UI renders the new thread instantly</div>
+          <div class="step-layer">Frontend · React UI</div>
+        </div>
+        <div class="step-chevron">▶</div>
+      </div>
+      <div class="step-body">
+        <div class="note" style="margin-top:16px">Any component that calls <code>useSelector(state =&gt; state.threads.threads)</code> — e.g. a thread list on the home page — automatically re-renders with the new thread at the top. No manual refresh, no extra fetch needed.</div>
+        <div class="code-label">What the user sees</div>
+        <pre>✓ Thread card appears at the top of the list
+  Title:   "How do I center a div?"
+  Author:  katimmy
+  Posted:  r/webdev · just now
+  Votes:   0</pre>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     SUMMARY TABLE
+════════════════════════════════════════════════ -->
+<div class="summary">
+  <h2>Quick Reference</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Layer</th>
+        <th>File</th>
+        <th>What happens</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>React Form</td><td class="mono">components/Forms/CreateThreadForm.jsx</td><td>User fills form, submits → dispatches <code>createThreadThunk</code></td></tr>
+      <tr><td>2</td><td>Redux Thunk</td><td class="mono">reducers/threadListSlice.js</td><td>Async thunk calls the service; sets <code>loading: true</code></td></tr>
+      <tr><td>3</td><td>Frontend Service</td><td class="mono">services/threadService.js</td><td>POST to <code>/api/threads</code> with Bearer token header</td></tr>
+      <tr><td>4</td><td>HTTP</td><td>—</td><td>Request travels to <code>localhost:5000</code></td></tr>
+      <tr><td>5</td><td>Middleware</td><td class="mono">middleware/authHandler.js</td><td>JWT verified; <code>req.user.userId</code> attached</td></tr>
+      <tr><td>6</td><td>Controller</td><td class="mono">controllers/threadController.js</td><td>Validates body fields; calls service</td></tr>
+      <tr><td>7</td><td>Service</td><td class="mono">services/threadService.js</td><td><code>Thread.create()</code> then re-fetch with <code>.populate()</code></td></tr>
+      <tr><td>8</td><td>MongoDB</td><td class="mono">models/Thread.js</td><td>Document persisted; refs stored as ObjectIds</td></tr>
+      <tr><td>R1</td><td>MongoDB</td><td>—</td><td>Populated doc returned (author + subreddit resolved)</td></tr>
+      <tr><td>R2</td><td>Controller</td><td>—</td><td>HTTP 201 + JSON envelope sent</td></tr>
+      <tr><td>R3</td><td>Frontend Service</td><td>—</td><td><code>response.data</code> returned to thunk</td></tr>
+      <tr><td>R4</td><td>Redux</td><td>—</td><td>New thread <code>unshift</code>ed into <code>state.threads</code></td></tr>
+      <tr><td>R5</td><td>React UI</td><td>—</td><td>Subscribed components re-render; thread appears on screen</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  function toggle(el) {
+    el.classList.toggle('open');
+  }
+</script>
+</body>
+</html>
